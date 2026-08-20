@@ -18,25 +18,29 @@ def main():
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
 
-    print("[1/4] Planning...")
-    spec = plan(idea, args.model)
-    (output / "SPEC.md").write_text(spec)
+    try:
+        print("[1/4] Planning...")
+        spec = plan(idea, args.model)
+        (output / "SPEC.md").write_text(spec)
 
-    print("[2/4] Generating project...")
-    written = write_project(spec, output, args.model)
-    print(f"Wrote {len(written)} files")
+        print("[2/4] Generating project...")
+        written = write_project(spec, output, args.model)
+        print(f"Wrote {len(written)} files")
 
-    for attempt in range(args.retries + 1):
-        print(f"[3/4] Validating attempt {attempt + 1}...")
-        ok, logs = run_checks(output)
-        (output / "BUILD.log").write_text(logs)
-        if ok:
-            print("[4/4] Build validated.")
-            return
-        if attempt == args.retries:
-            raise SystemExit("Build failed after maximum retries. See BUILD.log")
-        print("Fixing failures...")
-        fix(spec, logs, output, args.model)
+        for attempt in range(args.retries + 1):
+            print(f"[3/4] Validating attempt {attempt + 1}...")
+            ok, logs = run_checks(output)
+            (output / "BUILD.log").write_text(logs)
+            if ok:
+                print("[4/4] Build validated.")
+                return
+            if attempt == args.retries:
+                raise RuntimeError("Build failed after maximum retries. See BUILD.log")
+            print("Fixing failures...")
+            fixed = fix(spec, logs, output, args.model)
+            print(f"Updated {len(fixed)} files")
+    except Exception as exc:
+        raise SystemExit(f"ProjectForge failed: {exc}")
 
 if __name__ == "__main__":
     main()
